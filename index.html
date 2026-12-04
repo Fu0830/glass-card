@@ -146,6 +146,13 @@
       <label>底色透明度：<span id="glassAlphaLabel">默认</span></label>
       <input type="range" id="glassAlpha" min="0" max="100" step="1" value="55">
     </div>
+    <div class="field">
+      <label>头像描边颜色（留空随背景自动）</label>
+      <div class="color-row">
+        <input type="color" id="accentColor">
+        <button class="btn mini" id="accentColorAuto" type="button">自动</button>
+      </div>
+    </div>
 
     <h3>头像槽位</h3>
     <div class="field">
@@ -209,7 +216,7 @@ const DEFAULTS = {
   dislikes: { title:'[ 雷点 ]', body:'I.讨厌安静，请不要让我的话掉地上我会哭的。\nII.我玩辅助的时候请不要掏出敖隐、百里守约，除非不会丢下我大招跑路或是神枪手一枪都不会空。\nIII.第一次和我玩就拿丑英雄丑皮肤（金蝉、典韦、东皇、老夫子、猪八戒、盘古、钟无艳、司空震、程咬金、亚瑟、激情绿茵）\nIV.小窝潜水只有点单时出现，三天不冒泡会喜提飞机票一张（我常点发言时）\nV.讨厌特别夹的夹子音，尤其是夹不住的。\nVI.板类称呼单字姐/预约迟到/心态不好/甩锅/叫错我名字/背后蛐蛐我/菜。\nVII.刷牌子刷输了会被我客诉。\nVIII.讨厌模版化的感谢or结单小票，坑了炸了请立刻道歉极其反感事后道歉。\nIX.卡死三无。' },
   palette: ['#cfbcb5','#fcfaeb','#ead9e1','#ba9e93'],
   textColor: null, fontScale: 1,
-  glassColor: null, glassAlpha: null
+  glassColor: null, glassAlpha: null, accentColor: null
 };
 let state = JSON.parse(JSON.stringify(DEFAULTS));
 
@@ -271,8 +278,8 @@ function resolveTheme(){
   else if(state.bg.theme==='dark') darkText=false;
   else darkText = luminance(baseRgb.r,baseRgb.g,baseRgb.b)>140;
 
-  // 强调色：主色提高饱和、明度适中；卡片 tint：主色浅化
-  const accent = hslToHex(hsl.h, Math.min(.65,hsl.s+.18), Math.max(.35,Math.min(.62,hsl.l)));
+  // 强调色：主色提高饱和、明度适中，可手动覆盖；卡片 tint：主色浅化
+  const accent = state.accentColor || hslToHex(hsl.h, Math.min(.65,hsl.s+.18), Math.max(.35,Math.min(.62,hsl.l)));
   const tintRgb = hslToRgb(hsl.h, Math.min(.35,hsl.s+.05), Math.min(.94,hsl.l+.25));
 
   const vars = darkText
@@ -404,6 +411,11 @@ function initForm(){
   if(state.glassColor) gc.value=state.glassColor;
   gc.addEventListener('input',e=>{state.glassColor=e.target.value;render();save();});
   $('glassColorAuto').addEventListener('click',()=>{state.glassColor=null;render();save();});
+  // 头像描边颜色
+  const ac=$('accentColor');
+  if(state.accentColor) ac.value=state.accentColor;
+  ac.addEventListener('input',e=>{state.accentColor=e.target.value;render();save();});
+  $('accentColorAuto').addEventListener('click',()=>{state.accentColor=null;render();save();});
   // 卡片底色透明度
   const ga=$('glassAlpha');
   ga.value=state.glassAlpha!=null?state.glassAlpha:55;
@@ -463,6 +475,7 @@ function refreshForm(){
   $('glassColor').value=state.glassColor||'#ffffff';
   $('glassAlpha').value=state.glassAlpha!=null?state.glassAlpha:55;
   $('glassAlphaLabel').textContent=state.glassAlpha!=null?state.glassAlpha+'%':'默认';
+  $('accentColor').value=state.accentColor||'#b79cff';
   $('bgBlur').value=state.bg.blur;
   $('blurLabel').textContent=state.bg.blur;
   document.querySelectorAll('#themeSeg button').forEach(b=>b.classList.toggle('on',b.dataset.theme===state.bg.theme));
