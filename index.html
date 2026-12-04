@@ -98,7 +98,6 @@
   <div class="logo">✦ 资料板卡<span>生成器</span></div>
   <div class="spacer"></div>
   <button class="btn" id="resetBtn">恢复默认</button>
-  <button class="btn primary" id="exportBtn">导出 PNG</button>
 </header>
 
 <div class="main">
@@ -133,6 +132,19 @@
     <div class="field">
       <label>整体字号比例：<span id="fsLabel">100%</span></label>
       <input type="range" id="fontScale" min="0.7" max="1.4" step="0.05" value="1">
+    </div>
+
+    <h3>卡片底色</h3>
+    <div class="field">
+      <label>底色颜色（留空随主题自动）</label>
+      <div class="color-row">
+        <input type="color" id="glassColor">
+        <button class="btn mini" id="glassColorAuto" type="button">自动</button>
+      </div>
+    </div>
+    <div class="field">
+      <label>底色透明度：<span id="glassAlphaLabel">默认</span></label>
+      <input type="range" id="glassAlpha" min="0" max="100" step="1" value="55">
     </div>
 
     <h3>头像槽位</h3>
@@ -196,7 +208,8 @@ const DEFAULTS = {
   likes: { title:'[ 喜点 ]', body:'I.青年音/辣条音/少女音/御姐音/萝莉音。\nII.顺风局让红/让蓝/让人头/回泉水接我/主动帮我保评分/刷牌子。\nIII.需要坚定的维护我即使我玩青铜号看不见局内对话时。\nIV.适当教我思路，能告诉我要做什么。\nV.情绪价值>声音>技术，喜欢多鼓励我夸夸我的但请不要硬夸。\nVI.喜欢小窝活跃，如果能多和我分享日常我会很开心。\nVII.喜欢帅的英雄，比如澜、荷包蛋。\nVIII.熟了可以掏丑的。' },
   dislikes: { title:'[ 雷点 ]', body:'I.讨厌安静，请不要让我的话掉地上我会哭的。\nII.我玩辅助的时候请不要掏出敖隐、百里守约，除非不会丢下我大招跑路或是神枪手一枪都不会空。\nIII.第一次和我玩就拿丑英雄丑皮肤（金蝉、典韦、东皇、老夫子、猪八戒、盘古、钟无艳、司空震、程咬金、亚瑟、激情绿茵）\nIV.小窝潜水只有点单时出现，三天不冒泡会喜提飞机票一张（我常点发言时）\nV.讨厌特别夹的夹子音，尤其是夹不住的。\nVI.板类称呼单字姐/预约迟到/心态不好/甩锅/叫错我名字/背后蛐蛐我/菜。\nVII.刷牌子刷输了会被我客诉。\nVIII.讨厌模版化的感谢or结单小票，坑了炸了请立刻道歉极其反感事后道歉。\nIX.卡死三无。' },
   palette: ['#cfbcb5','#fcfaeb','#ead9e1','#ba9e93'],
-  textColor: null, fontScale: 1
+  textColor: null, fontScale: 1,
+  glassColor: null, glassAlpha: null
 };
 let state = JSON.parse(JSON.stringify(DEFAULTS));
 
@@ -260,6 +273,10 @@ function resolveTheme(){
     ? { fg:'#26262b', sub:'rgba(38,38,43,.6)', panel:'rgba(255,255,255,.45)', chip:'rgba(255,255,255,.85)', glass:'rgba(255,255,255,.55)', glassBorder:'rgba(255,255,255,.7)' }
     : { fg:'#ffffff', sub:'rgba(255,255,255,.72)', panel:'rgba(255,255,255,.12)', chip:'rgba(255,255,255,.85)', glass:'rgba(255,255,255,.14)', glassBorder:'rgba(255,255,255,.22)' };
   if(state.textColor){ vars.fg=state.textColor; vars.sub=hexA(state.textColor,.62); }
+  // 卡片底色：颜色与透明度均可手动调节
+  const gBase = state.glassColor ? hexToRgb(state.glassColor) : {r:255,g:255,b:255};
+  const gAlpha = state.glassAlpha!=null ? state.glassAlpha/100 : (darkText?0.55:0.14);
+  vars.glass = `rgba(${gBase.r},${gBase.g},${gBase.b},${gAlpha})`;
   return vars;
 }
 
@@ -374,6 +391,21 @@ function initForm(){
   tc.addEventListener('input',e=>{state.textColor=e.target.value;render();save();});
   $('textColorAuto').addEventListener('click',()=>{state.textColor=null;render();save();});
 
+  // 卡片底色颜色
+  const gc=$('glassColor');
+  if(state.glassColor) gc.value=state.glassColor;
+  gc.addEventListener('input',e=>{state.glassColor=e.target.value;render();save();});
+  $('glassColorAuto').addEventListener('click',()=>{state.glassColor=null;render();save();});
+  // 卡片底色透明度
+  const ga=$('glassAlpha');
+  ga.value=state.glassAlpha!=null?state.glassAlpha:55;
+  $('glassAlphaLabel').textContent=state.glassAlpha!=null?state.glassAlpha+'%':'默认';
+  ga.addEventListener('input',e=>{
+    state.glassAlpha=parseInt(e.target.value,10);
+    $('glassAlphaLabel').textContent=state.glassAlpha+'%';
+    render();save();
+  });
+
   // 字号比例
   const fs=$('fontScale'); fs.value=state.fontScale;
   $('fsLabel').textContent=Math.round(state.fontScale*100)+'%';
@@ -420,6 +452,9 @@ function refreshForm(){
   $('textColor').value=state.textColor||'#26262b';
   $('fontScale').value=state.fontScale;
   $('fsLabel').textContent=Math.round(state.fontScale*100)+'%';
+  $('glassColor').value=state.glassColor||'#ffffff';
+  $('glassAlpha').value=state.glassAlpha!=null?state.glassAlpha:55;
+  $('glassAlphaLabel').textContent=state.glassAlpha!=null?state.glassAlpha+'%':'默认';
   $('bgBlur').value=state.bg.blur;
   $('blurLabel').textContent=state.bg.blur;
   document.querySelectorAll('#themeSeg button').forEach(b=>b.classList.toggle('on',b.dataset.theme===state.bg.theme));
@@ -429,8 +464,8 @@ function refreshForm(){
 }
 
 /* ==================== 本地保存 ==================== */
-function save(){ try{localStorage.setItem('card-gen-v6',JSON.stringify(state));}catch(e){} }
-function load(){ try{const r=localStorage.getItem('card-gen-v6');if(r)state=Object.assign(JSON.parse(JSON.stringify(DEFAULTS)),JSON.parse(r));}catch(e){} }
+function save(){ try{localStorage.setItem('card-gen-v7',JSON.stringify(state));}catch(e){} }
+function load(){ try{const r=localStorage.getItem('card-gen-v7');if(r)state=Object.assign(JSON.parse(JSON.stringify(DEFAULTS)),JSON.parse(r));}catch(e){} }
 
 /* ==================== 导出 PNG（流式居中测量） ==================== */
 const SERIF='"Noto Serif SC",serif';
@@ -557,8 +592,6 @@ async function exportPNG(){
 
   const a=document.createElement('a');a.download='资料板卡.png';a.href=canvas.toDataURL('image/png');a.click();
 }
-
-$('exportBtn').addEventListener('click',exportPNG);
 
 /* ==================== 启动 ==================== */
 load();initForm();renderPalettePanel();
