@@ -1,0 +1,569 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>资料板卡生成器</title>
+<link rel="stylesheet" href="https://miaoda.feishu.cn/fonts/css2?family=Noto+Serif+SC:wght@400;500;600;700&display=swap">
+<style>
+  :root{
+    --ui-bg:#17161c; --ui-panel:#22212a; --ui-panel-2:#2c2b35; --ui-line:#3a3945;
+    --ui-text:#eceaf2; --ui-sub:#9b99a8; --ui-accent:#b79cff; --radius:16px;
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  html,body{height:100%}
+  body{
+    font-family:"Noto Serif SC",serif;
+    background:var(--ui-bg);color:var(--ui-text);display:flex;flex-direction:column;min-height:100vh;
+  }
+  header{display:flex;align-items:center;gap:14px;padding:14px 22px;border-bottom:1px solid var(--ui-line);flex-wrap:wrap}
+  header .logo{font-size:18px;font-weight:700;letter-spacing:.5px}
+  header .logo span{color:var(--ui-accent)}
+  header .spacer{flex:1}
+  .btn{border:1px solid var(--ui-line);background:var(--ui-panel-2);color:var(--ui-text);padding:9px 16px;border-radius:12px;font-size:14px;cursor:pointer;font-family:inherit;transition:.15s}
+  .btn:hover{border-color:var(--ui-accent);color:var(--ui-accent)}
+  .btn.primary{background:var(--ui-accent);border-color:var(--ui-accent);color:#1a1722;font-weight:600}
+  .btn.mini{padding:6px 12px;font-size:12px;border-radius:9px}
+
+  .main{display:flex;gap:22px;padding:22px;flex:1;align-items:flex-start;flex-wrap:wrap}
+  .panel{width:340px;flex:0 0 340px;background:var(--ui-panel);border:1px solid var(--ui-line);border-radius:var(--radius);padding:18px;max-height:calc(100vh - 110px);overflow-y:auto}
+  .panel h3{font-size:13px;color:var(--ui-sub);font-weight:500;margin:18px 0 10px;letter-spacing:1px}
+  .panel h3:first-child{margin-top:0}
+  .field{margin-bottom:12px}
+  .field label{display:block;font-size:13px;color:var(--ui-sub);margin-bottom:6px}
+  .field input[type=text],.field textarea{width:100%;background:var(--ui-panel-2);border:1px solid var(--ui-line);border-radius:10px;color:var(--ui-text);padding:9px 11px;font-size:14px;font-family:inherit;outline:none}
+  .field input[type=text]:focus,.field textarea:focus{border-color:var(--ui-accent)}
+  .field textarea{resize:vertical;line-height:1.6;min-height:64px}
+  .row{display:flex;gap:10px;align-items:center}
+  .row .field{flex:1;margin-bottom:0}
+  input[type=color]{width:100%;height:38px;border:1px solid var(--ui-line);border-radius:10px;background:var(--ui-panel-2);padding:3px;cursor:pointer}
+  input[type=range]{width:100%;accent-color:var(--ui-accent)}
+  .upload{display:flex;align-items:center;justify-content:center;gap:8px;width:100%;border:1px dashed var(--ui-line);border-radius:10px;padding:10px;font-size:13px;color:var(--ui-sub);cursor:pointer;transition:.15s;background:var(--ui-panel-2)}
+  .upload:hover{border-color:var(--ui-accent);color:var(--ui-accent)}
+  .upload.has-img{border-style:solid;color:var(--ui-text)}
+  .upload input{display:none}
+  .hint{font-size:12px;color:var(--ui-sub);margin-top:5px;line-height:1.5}
+  .seg{display:flex;gap:6px;background:var(--ui-panel-2);border:1px solid var(--ui-line);border-radius:10px;padding:4px}
+  .seg button{flex:1;background:transparent;border:0;color:var(--ui-sub);padding:7px 4px;border-radius:7px;font-size:13px;cursor:pointer;font-family:inherit}
+  .seg button.on{background:var(--ui-accent);color:#1a1722;font-weight:600}
+  .color-row{display:flex;gap:10px;align-items:center}
+  .color-row input[type=color]{flex:1}
+  .sw-row{display:flex;align-items:center;gap:10px;margin-bottom:8px}
+  .sw-row input[type=color]{flex:1}
+  .sw-hex{font-size:12px;color:var(--ui-sub);width:74px}
+  .sw-del{background:var(--ui-panel-2);border:1px solid var(--ui-line);color:var(--ui-sub);border-radius:8px;width:30px;height:30px;cursor:pointer;font-size:14px}
+  .sw-del:hover{border-color:#e06c6c;color:#e06c6c}
+  .sw-actions{display:flex;gap:10px;margin-top:4px}
+
+  /* ===== 预览卡 ===== */
+  .stage{flex:1;min-width:320px;display:flex;justify-content:center;align-items:flex-start;padding:10px 0}
+  .card-wrap{position:relative}
+  .card{
+    position:relative;width:min(92vw,520px);padding:42px 30px 32px;border-radius:26px;
+    background:#dfe9ec;box-shadow:0 30px 80px rgba(0,0,0,.55);overflow:hidden;
+    display:flex;flex-direction:column;align-items:center;gap:0;--fs:1;
+  }
+  .card .bg-layer{position:absolute;inset:-26px;background-size:cover;background-position:center;filter:blur(var(--bgblur,0px));z-index:0}
+  .card > *:not(.bg-layer){position:relative;z-index:1}
+  .card img{width:100%;height:100%;object-fit:cover;display:block}
+  .placeholder{width:100%;height:100%;display:flex;align-items:center;justify-content:center}
+  .placeholder svg{width:50%;height:50%;opacity:.45}
+
+  .avatar-wrap{position:relative;width:120px;height:120px;margin-bottom:22px}
+  .avatar-wrap .main-pic{width:100%;height:100%;border-radius:50%;overflow:hidden;border:4px solid var(--chip);box-shadow:0 10px 26px rgba(0,0,0,.18);background:var(--panel)}
+
+  .name{font-weight:700;font-size:calc(26px*var(--fs));color:var(--fg);line-height:1.3;text-align:center}
+  .sig{margin-top:8px;font-size:calc(15px*var(--fs));color:var(--sub);text-align:center}
+
+  .glass{width:92%;margin-top:24px;padding:26px 26px;border-radius:22px;background:var(--glass);border:1px solid var(--glass-border);backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px);box-shadow:0 16px 38px rgba(0,0,0,.14);display:flex;flex-direction:column;align-items:center}
+  .glass .g-title{font-weight:600;font-size:calc(17px*var(--fs));color:var(--fg);letter-spacing:1px;text-align:center}
+  .glass .g-body{margin-top:14px;font-size:calc(15px*var(--fs));color:var(--sub);line-height:1.9;text-align:center;white-space:pre-wrap;width:100%}
+
+  /* 装饰色块组（低调点缀，非主题板块） */
+  .deco{display:flex;gap:18px;margin-top:30px;align-items:flex-start}
+  .swatch{display:flex;flex-direction:column;align-items:center;gap:8px}
+  .swatch .diamond{width:22px;height:22px;transform:rotate(45deg);border-radius:5px;box-shadow:0 6px 14px rgba(0,0,0,.14)}
+  .swatch .hex{font-size:12px;color:var(--sub);letter-spacing:.5px}
+
+  @media (max-width:900px){
+    .main{flex-direction:column;padding:14px}
+    .panel{width:100%;flex:none;max-height:none}
+    .stage{width:100%}
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="logo">✦ 资料板卡<span>生成器</span></div>
+  <div class="spacer"></div>
+  <button class="btn" id="resetBtn">恢复默认</button>
+  <button class="btn primary" id="exportBtn">导出 PNG</button>
+</header>
+
+<div class="main">
+  <aside class="panel">
+    <h3>背景设置</h3>
+    <div class="field"><label>背景纯色</label><input type="color" id="bgColor"></div>
+    <div class="field">
+      <label>背景图（可选，铺满整卡）</label>
+      <label class="upload" id="bgImgLabel"><span id="bgImgText">点击上传背景图</span><input type="file" id="bgImg" accept="image/*"></label>
+    </div>
+    <div class="field">
+      <label>背景模糊（高斯模糊）：<span id="blurLabel">0</span></label>
+      <input type="range" id="bgBlur" min="0" max="30" step="1" value="0">
+    </div>
+    <div class="field">
+      <label>底色明暗</label>
+      <div class="seg" id="themeSeg">
+        <button data-theme="auto" class="on">自动</button>
+        <button data-theme="light">深色字</button>
+        <button data-theme="dark">浅色字</button>
+      </div>
+    </div>
+
+    <h3>文字外观</h3>
+    <div class="field">
+      <label>文字颜色（留空走自动适配）</label>
+      <div class="color-row">
+        <input type="color" id="textColor">
+        <button class="btn mini" id="textColorAuto" type="button">自动</button>
+      </div>
+    </div>
+    <div class="field">
+      <label>整体字号比例：<span id="fsLabel">100%</span></label>
+      <input type="range" id="fontScale" min="0.7" max="1.4" step="0.05" value="1">
+    </div>
+
+    <h3>头像槽位</h3>
+    <div class="field">
+      <label>主头像（圆形居中）</label>
+      <label class="upload" id="avMainLabel"><span id="avMainText">点击上传主头像</span><input type="file" id="avMain" accept="image/*"></label>
+    </div>
+
+    <h3>姓名与签名</h3>
+    <div class="field"><label>姓名 / 昵称</label><input type="text" id="name"></div>
+    <div class="field"><label>签名</label><input type="text" id="sig"></div>
+
+    <h3>喜好</h3>
+    <div class="field"><label>标题</label><input type="text" id="likeTitle"></div>
+    <div class="field"><label>正文（每行一条或一段）</label><textarea id="likeBody" rows="4"></textarea></div>
+
+    <h3>雷点</h3>
+    <div class="field"><label>标题</label><input type="text" id="disTitle"></div>
+    <div class="field"><label>正文（每行一条或一段）</label><textarea id="disBody" rows="4"></textarea></div>
+
+    <h3>装饰色块（配色点缀）</h3>
+    <div class="hint" style="margin-bottom:8px">仅作为整体色彩思路的小装饰，不展示色号大标题。</div>
+    <div id="swList"></div>
+    <div class="sw-actions">
+      <button class="btn mini" id="swAdd" type="button">添加色块</button>
+      <button class="btn mini" id="swDerive" type="button">从背景取色</button>
+    </div>
+  </aside>
+
+  <section class="stage">
+    <div class="card-wrap">
+      <div class="card" id="card">
+        <div class="bg-layer" id="pvBg"></div>
+        <div class="avatar-wrap">
+          <div class="main-pic" id="pvAvMain"></div>
+        </div>
+        <div class="name" id="pvName"></div>
+        <div class="sig" id="pvSig"></div>
+
+        <div class="glass">
+          <div class="g-title" id="pvLikeTitle"></div>
+          <div class="g-body" id="pvLikeBody"></div>
+        </div>
+        <div class="glass">
+          <div class="g-title" id="pvDisTitle"></div>
+          <div class="g-body" id="pvDisBody"></div>
+        </div>
+
+        <div class="deco" id="pvDeco"></div>
+      </div>
+    </div>
+  </section>
+</div>
+
+<script>
+/* ==================== 默认数据 ==================== */
+const DEFAULTS = {
+  bg: { color:'#dfe9ec', image:null, theme:'auto', blur:0 },
+  avMain: null,
+  name: '@小鱼饼饼', sig: '21｜处女座｜infj',
+  likes: { title:'[ 喜点 ]', body:'I.青年音/辣条音/少女音/御姐音/萝莉音。\nII.顺风局让红/让蓝/让人头/回泉水接我/主动帮我保评分/刷牌子。\nIII.需要坚定的维护我即使我玩青铜号看不见局内对话时。\nIV.适当教我思路，能告诉我要做什么。\nV.情绪价值>声音>技术，喜欢多鼓励我夸夸我的但请不要硬夸。\nVI.喜欢小窝活跃，如果能多和我分享日常我会很开心。\nVII.喜欢帅的英雄，比如澜、荷包蛋。\nVIII.熟了可以掏丑的。' },
+  dislikes: { title:'[ 雷点 ]', body:'I.讨厌安静，请不要让我的话掉地上我会哭的。\nII.我玩辅助的时候请不要掏出敖隐、百里守约，除非不会丢下我大招跑路或是神枪手一枪都不会空。\nIII.第一次和我玩就拿丑英雄丑皮肤（金蝉、典韦、东皇、老夫子、猪八戒、盘古、钟无艳、司空震、程咬金、亚瑟、激情绿茵）\nIV.小窝潜水只有点单时出现，三天不冒泡会喜提飞机票一张（我常点发言时）\nV.讨厌特别夹的夹子音，尤其是夹不住的。\nVI.板类称呼单字姐/预约迟到/心态不好/甩锅/叫错我名字/背后蛐蛐我/菜。\nVII.刷牌子刷输了会被我客诉。\nVIII.讨厌模版化的感谢or结单小票，坑了炸了请立刻道歉极其反感事后道歉。\nIX.卡死三无。' },
+  palette: ['#cfbcb5','#fcfaeb','#ead9e1','#ba9e93'],
+  textColor: null, fontScale: 1
+};
+let state = JSON.parse(JSON.stringify(DEFAULTS));
+
+/* ==================== 占位图 ==================== */
+function placeholderSVG(c1,c2){
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100">
+    <defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="${c1}"/><stop offset="1" stop-color="${c2}"/>
+    </linearGradient></defs>
+    <rect width="100" height="100" fill="url(#g)"/>
+    <circle cx="32" cy="34" r="3" fill="#fff" opacity=".7"/>
+    <circle cx="68" cy="60" r="2.4" fill="#fff" opacity=".6"/>
+  </svg>`;
+  return 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg);
+}
+const PH_MAIN = placeholderSVG('#c9d6da','#9fb4bb');
+
+/* ==================== 配色工具 ==================== */
+function luminance(r,g,b){ return 0.299*r + 0.587*g + 0.114*b; }
+function hexToRgb(hex){
+  const m=hex.replace('#',''); const v=m.length===3?m.split('').map(c=>c+c).join(''):m;
+  const n=parseInt(v,16); return {r:(n>>16)&255,g:(n>>8)&255,b:n&255};
+}
+function hexA(hex,a){ const {r,g,b}=hexToRgb(hex); return `rgba(${r},${g},${b},${a})`; }
+function rgbToHsl(r,g,b){
+  r/=255;g/=255;b/=255; const mx=Math.max(r,g,b),mn=Math.min(r,g,b); let h=0,s=0,l=(mx+mn)/2;
+  if(mx!==mn){ const d=mx-mn; s=l>.5?d/(2-mx-mn):d/(mx+mn);
+    if(mx===r)h=(g-b)/d+(g<b?6:0); else if(mx===g)h=(b-r)/d+2; else h=(r-g)/d+4; h*=60; }
+  return {h,s,l};
+}
+function hslToRgb(h,s,l){
+  const c=(1-Math.abs(2*l-1))*s, x=c*(1-Math.abs((h/60)%2-1)), m=l-c/2;
+  let r=0,g=0,b=0;
+  if(h<60){r=c;g=x;}else if(h<120){r=x;g=c;}else if(h<180){g=c;b=x;}
+  else if(h<240){g=x;b=c;}else if(h<300){r=x;b=c;}else{r=c;b=x;}
+  return {r:Math.round((r+m)*255),g:Math.round((g+m)*255),b:Math.round((b+m)*255)};
+}
+function hslToHex(h,s,l){ const {r,g,b}=hslToRgb(h,s,l); return '#'+[r,g,b].map(v=>v.toString(16).padStart(2,'0')).join(''); }
+
+function sampleImageColor(src,cb){
+  if(!src) return cb(null);
+  const img=new Image();
+  img.onload=()=>{
+    const c=document.createElement('canvas');c.width=8;c.height=8;
+    const ctx=c.getContext('2d');ctx.drawImage(img,0,0,8,8);
+    const d=ctx.getImageData(0,0,8,8).data;let r=0,g=0,b=0;
+    for(let i=0;i<d.length;i+=4){r+=d[i];g+=d[i+1];b+=d[i+2];}
+    const n=d.length/4;cb({r:r/n,g:g/n,b:b/n});
+  };
+  img.onerror=()=>cb(null);img.src=src;
+}
+function resolveTheme(){
+  let darkText;
+  if(state.bg.theme==='light') darkText=true;
+  else if(state.bg.theme==='dark') darkText=false;
+  else{
+    const rgb = state.bg.image ? (state._avg||hexToRgb(state.bg.color)) : hexToRgb(state.bg.color);
+    darkText = luminance(rgb.r,rgb.g,rgb.b)>140;
+  }
+  const vars = darkText
+    ? { fg:'#26262b', sub:'rgba(38,38,43,.6)', panel:'rgba(255,255,255,.45)', chip:'rgba(255,255,255,.85)', glass:'rgba(255,255,255,.55)', glassBorder:'rgba(255,255,255,.7)' }
+    : { fg:'#ffffff', sub:'rgba(255,255,255,.72)', panel:'rgba(255,255,255,.12)', chip:'rgba(255,255,255,.85)', glass:'rgba(255,255,255,.14)', glassBorder:'rgba(255,255,255,.22)' };
+  if(state.textColor){ vars.fg=state.textColor; vars.sub=hexA(state.textColor,.62); }
+  return vars;
+}
+
+/* ==================== 预览渲染 ==================== */
+const $=id=>document.getElementById(id);
+function setBox(el,src,ph){
+  el.innerHTML='';
+  if(src){ const im=document.createElement('img');im.src=src;el.appendChild(im); }
+  else{ const p=document.createElement('div');p.className='placeholder';p.innerHTML=`<img src="${ph}" style="width:100%;height:100%;object-fit:cover">`;el.appendChild(p); }
+}
+
+function render(){
+  const card=$('card');
+  const bgLayer=$('pvBg');
+  card.style.backgroundColor=state.bg.color;
+  if(state.bg.image){
+    bgLayer.style.backgroundImage=`url(${state.bg.image})`;
+  }else{ bgLayer.style.backgroundImage='none'; }
+  bgLayer.style.filter=`blur(${state.bg.blur}px)`;
+  card.style.setProperty('--bgblur',state.bg.blur+'px');
+
+  const vars=resolveTheme();
+  card.style.setProperty('--fg',vars.fg);
+  card.style.setProperty('--sub',vars.sub);
+  card.style.setProperty('--panel',vars.panel);
+  card.style.setProperty('--chip',vars.chip);
+  card.style.setProperty('--glass',vars.glass);
+  card.style.setProperty('--glass-border',vars.glassBorder);
+  card.style.setProperty('--fs',state.fontScale);
+
+  $('pvName').textContent=state.name;
+  $('pvSig').textContent=state.sig;
+  $('pvLikeTitle').textContent=state.likes.title;
+  $('pvLikeBody').textContent=state.likes.body;
+  $('pvDisTitle').textContent=state.dislikes.title;
+  $('pvDisBody').textContent=state.dislikes.body;
+
+  // 装饰色块（含色号）
+  const deco=$('pvDeco'); deco.innerHTML='';
+  state.palette.forEach(c=>{
+    const sw=document.createElement('div'); sw.className='swatch';
+    const d=document.createElement('div'); d.className='diamond'; d.style.background=c;
+    const h=document.createElement('span'); h.className='hex'; h.textContent=c;
+    sw.appendChild(d); sw.appendChild(h); deco.appendChild(sw);
+  });
+
+  setBox($('pvAvMain'),state.avMain,PH_MAIN);
+}
+
+/* ==================== 表单绑定 ==================== */
+function bindText(id,get,set){
+  const el=$(id);el.value=get();
+  el.addEventListener('input',()=>{set(el.value);render();save();});
+}
+function bindFile(inputId,labelId,textId,set,isBg){
+  const input=$(inputId),label=$(labelId),text=$(textId);
+  input.addEventListener('change',e=>{
+    const f=e.target.files[0]; if(!f) return;
+    const reader=new FileReader();
+    reader.onload=ev=>{
+      set(ev.target.result);
+      label.classList.add('has-img'); text.textContent='已上传：'+f.name.slice(0,10);
+      if(isBg && state.bg.theme==='auto') sampleImageColor(ev.target.result,rgb=>{state._avg=rgb;render();save();});
+      else{ render(); save(); }
+    };
+    reader.readAsDataURL(f);
+  });
+}
+
+/* 装饰色块面板 */
+function renderPalettePanel(){
+  const list=$('swList'); list.innerHTML='';
+  state.palette.forEach((c,i)=>{
+    const row=document.createElement('div'); row.className='sw-row';
+    const col=document.createElement('input'); col.type='color'; col.value=c;
+    col.addEventListener('input',e=>{ state.palette[i]=e.target.value; render(); save(); });
+    const hex=document.createElement('span'); hex.className='sw-hex'; hex.textContent=c;
+    col.addEventListener('input',()=>hex.textContent=col.value);
+    const del=document.createElement('button'); del.className='sw-del'; del.textContent='×'; del.title='删除';
+    del.addEventListener('click',()=>{ state.palette.splice(i,1); renderPalettePanel(); render(); save(); });
+    row.appendChild(col); row.appendChild(hex); row.appendChild(del);
+    list.appendChild(row);
+  });
+}
+
+function initForm(){
+  $('bgColor').value=state.bg.color;
+  $('bgColor').addEventListener('input',e=>{state.bg.color=e.target.value;state._avg=null;render();save();});
+
+  bindFile('bgImg','bgImgLabel','bgImgText',s=>state.bg.image=s,true);
+  bindFile('avMain','avMainLabel','avMainText',s=>state.avMain=s);
+
+  // 背景模糊
+  const bl=$('bgBlur'); bl.value=state.bg.blur;
+  $('blurLabel').textContent=state.bg.blur;
+  bl.addEventListener('input',e=>{
+    state.bg.blur=parseInt(e.target.value,10);
+    $('blurLabel').textContent=state.bg.blur;
+    render();save();
+  });
+
+  bindText('name',()=>state.name,v=>state.name=v);
+  bindText('sig',()=>state.sig,v=>state.sig=v);
+  bindText('likeTitle',()=>state.likes.title,v=>state.likes.title=v);
+  bindText('likeBody',()=>state.likes.body,v=>state.likes.body=v);
+  bindText('disTitle',()=>state.dislikes.title,v=>state.dislikes.title=v);
+  bindText('disBody',()=>state.dislikes.body,v=>state.dislikes.body=v);
+
+  // 文字颜色
+  const tc=$('textColor');
+  if(state.textColor) tc.value=state.textColor;
+  tc.addEventListener('input',e=>{state.textColor=e.target.value;render();save();});
+  $('textColorAuto').addEventListener('click',()=>{state.textColor=null;render();save();});
+
+  // 字号比例
+  const fs=$('fontScale'); fs.value=state.fontScale;
+  $('fsLabel').textContent=Math.round(state.fontScale*100)+'%';
+  fs.addEventListener('input',e=>{
+    state.fontScale=parseFloat(e.target.value);
+    $('fsLabel').textContent=Math.round(state.fontScale*100)+'%';
+    render();save();
+  });
+
+  // 主题分段
+  document.querySelectorAll('#themeSeg button').forEach(btn=>{
+    btn.classList.toggle('on',btn.dataset.theme===state.bg.theme);
+    btn.addEventListener('click',()=>{
+      state.bg.theme=btn.dataset.theme;
+      document.querySelectorAll('#themeSeg button').forEach(b=>b.classList.toggle('on',b===btn));
+      render();save();
+    });
+  });
+
+  // 色块操作
+  $('swAdd').addEventListener('click',()=>{ state.palette.push('#cccccc'); renderPalettePanel(); render(); save(); });
+  $('swDerive').addEventListener('click',()=>{
+    const rgb=state._avg||hexToRgb(state.bg.color);
+    const h=rgbToHsl(rgb.r,rgb.g,rgb.b);
+    state.palette=[
+      hslToHex(h.h,h.s,Math.min(.93,h.l+.16)),
+      '#fcfaf2',
+      hslToHex((h.h+12)%360,Math.min(.45,h.s+.08),.83),
+      hslToHex(h.h,h.s,Math.max(.38,h.l-.16))
+    ];
+    renderPalettePanel(); render(); save();
+  });
+
+  $('resetBtn').addEventListener('click',()=>{
+    state=JSON.parse(JSON.stringify(DEFAULTS));state._avg=null;refreshForm();renderPalettePanel();render();save();
+  });
+}
+
+function refreshForm(){
+  $('bgColor').value=state.bg.color;
+  $('name').value=state.name;$('sig').value=state.sig;
+  $('likeTitle').value=state.likes.title;$('likeBody').value=state.likes.body;
+  $('disTitle').value=state.dislikes.title;$('disBody').value=state.dislikes.body;
+  $('textColor').value=state.textColor||'#26262b';
+  $('fontScale').value=state.fontScale;
+  $('fsLabel').textContent=Math.round(state.fontScale*100)+'%';
+  $('bgBlur').value=state.bg.blur;
+  $('blurLabel').textContent=state.bg.blur;
+  document.querySelectorAll('#themeSeg button').forEach(b=>b.classList.toggle('on',b.dataset.theme===state.bg.theme));
+  const mark=(l,t,src)=>{$(l).classList.toggle('has-img',!!src);$(t).textContent=src?'已上传图片':'点击上传';};
+  mark('bgImgLabel','bgImgText',state.bg.image);
+  mark('avMainLabel','avMainText',state.avMain);
+}
+
+/* ==================== 本地保存 ==================== */
+function save(){ try{localStorage.setItem('card-gen-v6',JSON.stringify(state));}catch(e){} }
+function load(){ try{const r=localStorage.getItem('card-gen-v6');if(r)state=Object.assign(JSON.parse(JSON.stringify(DEFAULTS)),JSON.parse(r));}catch(e){} }
+
+/* ==================== 导出 PNG（流式居中测量） ==================== */
+const SERIF='"Noto Serif SC",serif';
+const PREVIEW_W=520, EXPORT_W=1080, K=EXPORT_W/PREVIEW_W;
+
+function wrapText(ctx,text,maxW){
+  const lines=[];
+  text.split('\n').forEach(para=>{
+    let cur='';
+    for(const ch of para){
+      if(ctx.measureText(cur+ch).width>maxW && cur){lines.push(cur);cur=ch;}
+      else cur+=ch;
+    }
+    lines.push(cur);
+  });
+  return lines;
+}
+function roundRect(ctx,x,y,w,h,r){
+  ctx.beginPath();ctx.moveTo(x+r,y);
+  ctx.arcTo(x+w,y,x+w,y+h,r);ctx.arcTo(x+w,y+h,x,y+h,r);
+  ctx.arcTo(x,y+h,x,y,r);ctx.arcTo(x,y,x+w,y,r);ctx.closePath();
+}
+function loadImg(src){return new Promise(res=>{if(!src)return res(null);const im=new Image();im.onload=()=>res(im);im.onerror=()=>res(null);im.src=src;});}
+
+async function exportPNG(){
+  const vars=resolveTheme();
+  const sc=state.fontScale;
+  const M=38*K, contentW=EXPORT_W-2*M;
+  const cardW=contentW*0.92, cardPad=26*K;
+  const cx=EXPORT_W/2;
+
+  const S={ name:26*K*sc, sig:15*K*sc, gTitle:17*K*sc, gBody:15*K*sc, avD:120*K, deco:22*K, hex:12*K };
+
+  const meas=document.createElement('canvas').getContext('2d');
+  const textH=(text,size,line,maxW,weight=400)=>{
+    meas.font=`${weight} ${size}px ${SERIF}`;
+    return wrapText(meas,text,maxW).length*size*line;
+  };
+
+  // 测量总高
+  let totalH=M;
+  totalH+=S.avD+22*K;
+  totalH+=textH(state.name,S.name,1.3,contentW,700);
+  totalH+=8*K+textH(state.sig,S.sig,1.5,contentW);
+  const likeH=cardPad*2+textH(state.likes.title,S.gTitle,1.4,cardW-cardPad*2,600)+14*K+textH(state.likes.body,S.gBody,1.9,cardW-cardPad*2);
+  const disH=cardPad*2+textH(state.dislikes.title,S.gTitle,1.4,cardW-cardPad*2,600)+14*K+textH(state.dislikes.body,S.gBody,1.9,cardW-cardPad*2);
+  totalH+=24*K+likeH+24*K+disH;
+  const decoH=S.deco+8*K+S.hex*1.5;
+  totalH+=30*K+decoH+M;
+
+  const canvas=document.createElement('canvas');
+  canvas.width=EXPORT_W*2; canvas.height=Math.ceil(totalH*2);
+  const ctx=canvas.getContext('2d'); ctx.scale(2,2);
+
+  // 背景
+  ctx.fillStyle=state.bg.color; ctx.fillRect(0,0,EXPORT_W,totalH);
+  if(state.bg.image){
+    const bg=await loadImg(state.bg.image);
+    if(bg){
+      const ir=bg.width/bg.height, cr=EXPORT_W/totalH;let dw,dh,dx,dy;
+      if(ir>cr){dh=totalH;dw=totalH*ir;dx=(EXPORT_W-dw)/2;dy=0;}else{dw=EXPORT_W;dh=EXPORT_W/ir;dx=0;dy=(totalH-dh)/2;}
+      dw*=1.06; dh*=1.06; dx=(EXPORT_W-dw)/2; dy=(totalH-dh)/2;
+      if(state.bg.blur>0) ctx.filter=`blur(${state.bg.blur*K}px)`;
+      ctx.drawImage(bg,dx,dy,dw,dh);
+      ctx.filter='none';
+    }
+  }
+
+  let y=M;
+
+  // 头像
+  const av=await loadImg(state.avMain);
+  const avX=cx-S.avD/2, avY=y;
+  ctx.save(); ctx.beginPath(); ctx.arc(cx,avY+S.avD/2,S.avD/2,0,Math.PI*2); ctx.clip();
+  if(av) ctx.drawImage(av,avX,avY,S.avD,S.avD); else {ctx.fillStyle=vars.panel;ctx.fillRect(avX,avY,S.avD,S.avD);}
+  ctx.restore();
+  ctx.strokeStyle=vars.chip; ctx.lineWidth=4*K;
+  ctx.beginPath(); ctx.arc(cx,avY+S.avD/2,S.avD/2,0,Math.PI*2); ctx.stroke();
+  y+=S.avD+22*K;
+
+  // 姓名 / 签名
+  ctx.textAlign='center'; ctx.textBaseline='top';
+  ctx.font=`700 ${S.name}px ${SERIF}`; ctx.fillStyle=vars.fg;
+  wrapText(meas,state.name,contentW).forEach((ln,i)=>ctx.fillText(ln,cx,y+i*S.name*1.3));
+  y+=textH(state.name,S.name,1.3,contentW,700);
+  y+=8*K;
+  ctx.font=`400 ${S.sig}px ${SERIF}`; ctx.fillStyle=vars.sub;
+  wrapText(meas,state.sig,contentW).forEach((ln,i)=>ctx.fillText(ln,cx,y+i*S.sig*1.5));
+  y+=textH(state.sig,S.sig,1.5,contentW);
+
+  // 玻璃卡片
+  function drawGlass(block, gY, gH){
+    const gX=cx-cardW/2;
+    ctx.save();
+    ctx.shadowColor='rgba(0,0,0,.12)'; ctx.shadowBlur=24*K; ctx.shadowOffsetY=10*K;
+    ctx.fillStyle=vars.glass; roundRect(ctx,gX,gY,cardW,gH,22*K); ctx.fill();
+    ctx.restore();
+    ctx.strokeStyle=vars.glassBorder; ctx.lineWidth=1; roundRect(ctx,gX,gY,cardW,gH,22*K); ctx.stroke();
+    let gy=gY+cardPad;
+    ctx.font=`600 ${S.gTitle}px ${SERIF}`; ctx.fillStyle=vars.fg; ctx.textAlign='center'; ctx.textBaseline='top';
+    wrapText(meas,block.title,cardW-cardPad*2).forEach((ln,i)=>ctx.fillText(ln,cx,gy+i*S.gTitle*1.4));
+    gy+=textH(block.title,S.gTitle,1.4,cardW-cardPad*2,600)+14*K;
+    ctx.font=`400 ${S.gBody}px ${SERIF}`; ctx.fillStyle=vars.sub;
+    wrapText(meas,block.body,cardW-cardPad*2).forEach((ln,i)=>ctx.fillText(ln,cx,gy+i*S.gBody*1.9));
+  }
+  y+=24*K; drawGlass(state.likes,y,likeH); y+=likeH;
+  y+=24*K; drawGlass(state.dislikes,y,disH); y+=disH;
+
+  // 装饰色块（菱形一排 + 色号）
+  y+=30*K;
+  const n=state.palette.length, gap=18*K;
+  const totalDecoW=n*S.deco+(n-1)*gap;
+  let dx=cx-totalDecoW/2;
+  state.palette.forEach(c=>{
+    ctx.save();
+    ctx.translate(dx+S.deco/2,y+S.deco/2); ctx.rotate(Math.PI/4);
+    ctx.fillStyle=c; roundRect(ctx,-S.deco/2,-S.deco/2,S.deco,S.deco,5*K); ctx.fill();
+    ctx.restore();
+    ctx.font=`400 ${S.hex}px ${SERIF}`; ctx.fillStyle=vars.sub;
+    ctx.textAlign='center'; ctx.textBaseline='top';
+    ctx.fillText(c,dx+S.deco/2,y+S.deco+8*K);
+    dx+=S.deco+gap;
+  });
+
+  const a=document.createElement('a');a.download='资料板卡.png';a.href=canvas.toDataURL('image/png');a.click();
+}
+
+$('exportBtn').addEventListener('click',exportPNG);
+
+/* ==================== 启动 ==================== */
+load();initForm();renderPalettePanel();
+if(state.bg.image&&state.bg.theme==='auto'){sampleImageColor(state.bg.image,rgb=>{state._avg=rgb;render();});}
+render();
+</script>
+</body>
+</html>
